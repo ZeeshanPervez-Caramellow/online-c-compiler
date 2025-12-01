@@ -6,7 +6,7 @@ import {logoutUser} from "../controller/user.controller.js";
 import { verifyJWT } from "../middleware/auth.middleware.js";
 const router = Router();
 
-router.route("/login").post(
+router.route("/compile").post(
     upload.fields([
         {name: "Cfile",maxCount: 1},
     ]),
@@ -16,5 +16,8 @@ router.route("/login").post(
 router.route("/login").post(loginUser);
 
 router.route("/logout").post(verifyJWT,logoutUser);
+
+router.route("/register").post(registerUser);
+
 
 export default router;
