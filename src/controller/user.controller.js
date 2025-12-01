@@ -1,19 +1,33 @@
 import { asyncHandler } from "../utils/asyncHandler";
 import { ApiError } from "../utils/ApiError";
 import { ApiResponse } from "../utils/ApiResponse";
+import jwt from "jsonwebtoken"
+import User from "../models/user.model";
 
+const generateAccessAndRefreshToken = async (userId)=> {
+    try {
+        const user = await User.findById(userId);
+        const accessToken = user.generateAccessToken();
+        const refreshToken = user.generateRefreshToken();
 
+        user.refreshToken = refreshToken;
+        await user.save({validateBeforeSave: false});
+        return {refreshToken,accessToken};
+    } catch (error) {
+        throw new ApiError(500,"Someting went wrong while generating Access Token and refresh token");
+    }
+}
 
 const registerUser = asyncHandler(async (req,res)=>{
     //extract all information from incoming request
-    //vrify if user name exists
+    //verify if user name exists
     //creat an entry in the db
     //return response -password -refreshtoken
 
     const {userName,email,fullName,password} = req.body
 
     if(!email || !userName || !password){
-        throw new ApiError("400","all fields necessary");
+        throw new ApiError(400,"all fields necessary");
     }
 
     const existedUser= await User.findOne({
@@ -33,13 +47,11 @@ const registerUser = asyncHandler(async (req,res)=>{
         }
     );
 
-    const createdUser = await User.findById(user._id).select(
+    const createdUser = await user.findById(user._id).select(
         "-password -refreshToken"
     );
 
-    return res.status(201).json(
-        new ApiResponse(200,createdUser,"user registered sucessfully")
-    );
+    return res.status(201).redirect("/login");
     
 })
 
@@ -54,7 +66,7 @@ const loginUser = asyncHandler(async (req,res)=>{
     if(!password) throw new ApiError(400,"all fields arequired");   
 
     const user = await User.findOne({
-        $or: [{username}, {email}]
+        $or: [{userName}, {email}]
     });
 
     if(!user) throw new ApiError(404,"User does not exist");
@@ -63,25 +75,51 @@ const loginUser = asyncHandler(async (req,res)=>{
 
     if(!isPasswordvalid) throw new ApiError(404,"User does not exist");
 
-    const {accessToken,refreshToken} = await generateAcessAndRefreshToken(user._id);
+    const {accessToken,refreshToken} = await generateAccessAndRefreshToken(user._id);
     
-    const loggedinUser = await user.findById(user._id).select("-password -refreshToken");
+    const loggedinUser = await User.findById(user._id).select("-password -refreshToken");
 
     const options = {
         httpOnly: true,
-        secure: true 
+        secure: true
     }
+
+
 
     return res
     .status(200)
     .cookie("accessToken",accessToken,options)
     .cookie("refreshToken",refreshToken,options)
-    .json(
-        new ApiResponse(200,{
-            user:loggedinUser,accessToken,refreshToken
-        },
-        'user logged in sucessfully'
-    )
-    )
+    .redirect('/compile')
 
+})
+
+const logoutUser =  asyncHandler(async (req,res)=>{
+    //
+    //verify jwt
+    //remove webtoken from cookies
+    //redirect to login web page
+
+    const { accessToken,refreshToken } = req.cookies || {};
+
+    if (!accessToken || !refreshToken) {
+      throw new ApiError(401, "Unauthorized access");
+    }
+
+    const verifyAccessUser = jwt.verify(accessToken,ACCESS_TOKEN_SECRET);
+
+    if(!verifyAccessUser){
+        throw new ApiError(400,"unauthorized access");
+    }
+
+    const verifyRefreshUser = jwt.verify(refreshToken,REFRESH_TOKEN_SECRET);
+
+    if(!verifyRefreshUser){
+        throw new ApiError(400,"unauthorized access");
+    }
+
+    res.clearCookie("accessToken", { httpOnly: true, secure: true });
+    res.clearCookie("refreshToken", { httpOnly: true, secure: true });
+
+    res.status(200).redirect("/login");
 })
