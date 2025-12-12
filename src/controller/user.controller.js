@@ -1,10 +1,10 @@
-import { asyncHandler } from "../utils/asyncHandler";
-import { ApiError } from "../utils/ApiError";
-import { ApiResponse } from "../utils/ApiResponse";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { ApiError } from "../utils/ApiError.js";
+import { ApiResponse } from "../utils/ApiResponse.js";
 import jwt from "jsonwebtoken"
-import User from "../models/user.model";
+import { User } from "../models/user.model.js";
 
-const generateAccessAndRefreshToken = async (userId)=> {
+export const generateAccessAndRefreshToken = async (userId)=> {
     try {
         const user = await User.findById(userId);
         const accessToken = user.generateAccessToken();
@@ -18,15 +18,17 @@ const generateAccessAndRefreshToken = async (userId)=> {
     }
 }
 
-const registerUser = asyncHandler(async (req,res)=>{
+export const registerUser = asyncHandler(async (req,res)=>{
     //extract all information from incoming request
     //verify if user name exists
     //creat an entry in the db
     //return response -password -refreshtoken
 
-    const {userName,email,fullName,password} = req.body
+    const {userName,email,fullname,password} = req.body
 
-    if(!email || !userName || !password){
+    console.log(userName,email,fullname,password);
+
+    if(!email || !userName || !password || !fullname){
         throw new ApiError(400,"all fields necessary");
     }
 
@@ -40,22 +42,25 @@ const registerUser = asyncHandler(async (req,res)=>{
 
     const user = await User.create(
         {
-            fullName: fullName,
+            fullname: fullname,
             email: email,
             password:password,
             userName: userName.toLowerCase(),
         }
     );
 
-    const createdUser = await user.findById(user._id).select(
+    const createdUser = await User.findById(user._id).select(
         "-password -refreshToken"
     );
 
-    return res.status(201).redirect("/login");
+     return res.status(201).json(
+        new ApiResponse(200, createdUser, "User registered Successfully")
+    )
+
     
 })
 
-const loginUser = asyncHandler(async (req,res)=>{
+export const loginUser = asyncHandler(async (req,res)=>{
     //get username,password from req
     //verify user
     //generate access token and refresh token
@@ -88,13 +93,21 @@ const loginUser = asyncHandler(async (req,res)=>{
 
     return res
     .status(200)
-    .cookie("accessToken",accessToken,options)
-    .cookie("refreshToken",refreshToken,options)
-    .redirect('/compile')
+    .cookie("accessToken", accessToken, options)
+    .cookie("refreshToken", refreshToken, options)
+    .json(
+        new ApiResponse(
+            200, 
+            {
+                user: loggedInUser, accessToken, refreshToken
+            },
+            "User logged In Successfully"
+        )
+    )
 
 })
 
-const logoutUser =  asyncHandler(async (req,res)=>{
+export const logoutUser =  asyncHandler(async (req,res)=>{
     //
     //verify jwt
     //remove webtoken from cookies
@@ -121,5 +134,9 @@ const logoutUser =  asyncHandler(async (req,res)=>{
     res.clearCookie("accessToken", { httpOnly: true, secure: true });
     res.clearCookie("refreshToken", { httpOnly: true, secure: true });
 
-    res.status(200).redirect("/login");
+      return res
+    .status(200)
+    .clearCookie("accessToken", options)
+    .clearCookie("refreshToken", options)
+    .json(new ApiResponse(200, {}, "User logged Out"))
 })

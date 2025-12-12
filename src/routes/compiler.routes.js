@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { verifyJWT } from "../middleware/auth.middleware";
-import { compile } from "../controller/compiler.controller";
-import { upload } from "../middleware/multer.middleware";
+import { verifyJWT } from "../middleware/auth.middleware.js";
+import { compile } from "../controller/compiler.controller.js";
+import { upload } from "../middleware/multer.middleware.js";
 
 const router = Router();
 

@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
-const {Schema} = mongoose;
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken"
+import { Schema } from "mongoose";
 
 const userSchema = new Schema({
     userName:{
@@ -25,7 +27,7 @@ const userSchema = new Schema({
         lowercase: true,
         trim: true
     },
-    pasword:{
+    password:{
         type: String,
         required: true,
         unique: true,
@@ -38,7 +40,7 @@ const userSchema = new Schema({
 
 userSchema.pre("save",async function (next) { //password encryption --> this is a middleware that encrypts passwords before saving them
     if (this.isModified("password")) {
-        this.password = bcrypt.hash(this.password,10);
+        this.password = await bcrypt.hash(this.password,10);
     }
     next();
 });
@@ -52,8 +54,8 @@ userSchema.methods.generateAccessToken = function(){ //generating an access toke
         {
         _id: this._id,
         email: this.email,
-        username: this.username,
-        fullName: this.fullName
+        userName: this.username,
+        fullname: this.fullName
         },
         process.env.REFRESH_TOKEN_SECRET,
         {
@@ -67,8 +69,8 @@ userSchema.methods.generateRefreshToken = function () { //this is a token used f
         {
         _id: this._id,
         email: this.email,
-        username: this.username,
-        fullName: this.fullName
+        userName: this.username,
+        fullname: this.fullName
         },
         process.env.ACCESS_TOKEN_SECRET,
         {
@@ -76,6 +78,5 @@ userSchema.methods.generateRefreshToken = function () { //this is a token used f
         }
     )
 }
-const User = mongoose.model('User', userSchema);
+export const User = mongoose.model('User', userSchema);
 
-export default User;
